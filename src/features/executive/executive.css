@@ -1,0 +1,15 @@
+.executive-dashboard .executive-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 24px; }
+.executive-dashboard .manager-chart { overflow: visible; }
+.executive-business-chart { margin: 24px 0; }
+.executive-business-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(140px, 2fr); align-items: center; gap: 18px; margin-block: 22px; font-size: var(--text-sm); }
+.executive-business-row > span { overflow-wrap: anywhere; }
+.executive-bar-pair { display: grid; gap: 6px; min-width: 0; }
+.executive-bar-pair .director-bar { display: grid; grid-template-columns: minmax(0, 1fr) 110px; }
+.executive-unit-card { margin-top: 24px; overflow: hidden; }
+.executive-unit-card > .ui-card-head { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px; gap: 16px; border-bottom: 1px solid var(--color-line); }
+.executive-unit-card h2 { font-size: var(--text-lg); }
+.executive-unit-card .ui-card-head p { font-size: var(--text-sm); color: var(--color-muted); }
+.executive-unit-card > .employee-pagination { padding-inline: 24px; }
+.executive-unit-card .ui-table { min-width: 600px; }
+@media (max-width: 760px) { .executive-dashboard .executive-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .executive-business-row { grid-template-columns: 1fr; gap: 10px; } }

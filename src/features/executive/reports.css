@@ -1,0 +1,11 @@
+.executive-monthly { display: grid; gap: 20px; }
+.executive-report-content .report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.executive-report-content .report-metric strong { font-size: var(--text-display); overflow-wrap: anywhere; }
+.executive-report-table { overflow-x: auto; }
+.executive-report-table table { min-width: 500px; }
+.executive-report-content .report-print-table :is(th, td):not(:first-child) { white-space: nowrap; }
+.report-week-availability { padding-left: 20px; font-size: var(--text-sm); }
+.report-week-availability li { margin: 8px 0; }
+@media (max-width: 639px) {
+  .executive-report-content .report-metrics { grid-template-columns: 1fr; gap: 16px; }
+}

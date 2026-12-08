@@ -39,14 +39,14 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 18 | Team history | Line Manager | done |
 | 19 | Approvals | Line Manager | done |
 | 20 | Line Manager leave | Line Manager | done |
-| 21 | Business Director dashboard | Business Director | planned |
-| 22 | Units hierarchy | Business Director | planned |
-| 23 | Business Director performance records | Business Director | planned |
-| 24 | Business Director reports | Business Director | planned |
-| 25 | Executive dashboard | Executive | planned |
-| 26 | Businesses hierarchy | Executive | planned |
-| 27 | Executive performance records | Executive | planned |
-| 28 | Executive reports | Executive | planned |
+| 21 | Business Director dashboard | Business Director | done |
+| 22 | Units hierarchy | Business Director | done |
+| 23 | Business Director performance records | Business Director | done |
+| 24 | Business Director reports | Business Director | done |
+| 25 | Executive dashboard | Executive | done |
+| 26 | Businesses hierarchy | Executive | done |
+| 27 | Executive performance records | Executive | done |
+| 28 | Executive reports | Executive | done |
 | 29 | HR dashboard | HR / Admin | planned |
 | 30 | Organisation admin | HR / Admin | planned |
 | 31 | Employees admin | HR / Admin | planned |
@@ -65,8 +65,8 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | Employee | [employee.md](./employee.md) | 9 through 12 built with verification open |
 | Shared (all roles) | [shared.md](./shared.md) | 13 done; 14 live unread tray started; 15 architecture confirmed |
 | Line Manager | [line-manager.md](./line-manager.md) | 16 to 20 done |
-| Business Director | [business-director.md](./business-director.md) | 21 to 24 planned |
-| Executive | [executive.md](./executive.md) | 25 to 28 planned |
+| Business Director | [business-director.md](./business-director.md) | 21 to 24 done; 24 native saved-file inspection deferred by engineer |
+| Executive | [executive.md](./executive.md) | 25 to 28 done; 28 native saved-file inspection deferred by engineer |
 | HR / Admin | [hr-admin.md](./hr-admin.md) | 29 to 37 planned |
 
 ## Deferred

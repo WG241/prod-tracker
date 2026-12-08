@@ -51,6 +51,38 @@ npm test
 npm run test:employee
 npm run test:employee:browser
 
+# Business Director Dashboard regression and running app verification
+npm run test:director:dashboard
+npm run test:director:browser
+
+# Business Director Units regression and running app verification
+npm run test:director:units
+npm run test:director:units:browser
+
+# Business Director Records and CSV regression and running app verification
+npm run test:director:records
+npm run test:director:records:browser
+
+# Business Director monthly Reports regression and running app verification
+npm run test:director:reports
+npm run test:director:reports:browser
+
+# Executive Dashboard regression and running app verification
+npm run test:executive:dashboard
+npm run test:executive:browser
+
+# Executive Businesses hierarchy regression and running app verification
+npm run test:executive:businesses
+npm run test:executive:businesses:browser
+
+# Executive weekly Performance records and CSV verification
+npm run test:executive:records
+npm run test:executive:records:browser
+
+# Executive monthly Reports regression and running app verification
+npm run test:executive:reports
+npm run test:executive:reports:browser
+
 # Accessibility (real running app plus separate manual NVDA/zoom evidence)
 npm run test:a11y:install
 npm run test:a11y
@@ -164,6 +196,8 @@ If the user is already on `main` or `staging` with local commits, move those com
 - [server/auth/AGENTS.md](server/auth/AGENTS.md): linked credentials, sessions, current role context, policies, limits, audit and trusted provisioning.
 - [src/components/accessibility/AGENTS.md](src/components/accessibility/AGENTS.md): shared validation, scoped announcements, context cancellation and required browser evidence.
 - [server/employee/AGENTS.md](server/employee/AGENTS.md): Employee projections, ordered write locks, receipts, ownership, calendar permissions and pagination.
+- [server/business-director/AGENTS.md](server/business-director/AGENTS.md): business authority, current and frozen reporting, Units drill, live pending requests and blocker lineage.
+- [server/executive/AGENTS.md](server/executive/AGENTS.md): group authority, separate headcount proof, weekly privacy release and aggregate only responses.
 - [src/features/employee/AGENTS.md](src/features/employee/AGENTS.md): Employee Home selection, read cancellation, retained write operations, private state and drawer focus.
 
 _Human curated handoff for junior developers and AI coding agents. `/audit` and `/sync` should flag rather than overwrite intentional prose in Rules and Design source of truth._

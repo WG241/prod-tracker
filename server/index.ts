@@ -20,6 +20,8 @@ import { registerEmployee } from './employee/router.ts'
 import { startHistoryCloser } from './employee/history-worker.ts'
 import { startEmailWorker } from './email/worker.ts'
 import { registerLineManager } from './line-manager/router.ts'
+import { registerBusinessDirector } from './business-director/router.ts'
+import { registerExecutive } from './executive/router.ts'
 
 fatalGuard()
 
@@ -43,6 +45,8 @@ async function main() {
   registerNotifications(api, prisma, authService, authConfig)
   registerEmployee(api, prisma, authService, authConfig)
   registerLineManager(api, prisma, authService, authConfig)
+  registerBusinessDirector(api, prisma, authService, authConfig)
+  registerExecutive(api, prisma, authService, authConfig)
   api.use((_request, response) => response.status(404).json({ error: 'Not found' }))
   app.use('/api', api)
   registerNavigation(app, authService, config.development)
