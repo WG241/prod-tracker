@@ -15,7 +15,6 @@ import { selectionParameters } from './units-state.ts'
 import { unitHistoryStatuses } from './units-contracts.ts'
 import type { UnitHistory, UnitHistoryStatus, UnitHistoryView } from './units-contracts.ts'
 import { UnitAvailability, UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 import { UnitTaskDialog, unitMissingMessage } from './UnitTaskDialog.tsx'
 
 export function UnitHistoryDialog({ unitId, history, onHistory, onClose, onDenied, onSessionInvalid, openerRef, headingRef }: {
@@ -29,7 +28,6 @@ export function UnitHistoryDialog({ unitId, history, onHistory, onClose, onDenie
   params.set('page', String(history.page))
   const url = `/api/business-director/units/${encodeURIComponent(unitId)}/people/${encodeURIComponent(history.personId)}/history?${params}`
   const read = useEmployeeRead<UnitHistory>(url, onSessionInvalid, unitMissingMessage)
-  useUnitForeground(read.retry)
   const [rangeOpen, setRangeOpen] = useState(false)
   const focus = useRef<HTMLDivElement>(null)
   const lastAction = useRef<HTMLElement>(null)

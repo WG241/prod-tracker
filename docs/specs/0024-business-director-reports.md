@@ -77,7 +77,7 @@ All routes are GET only under `/api/business-director`. Use the existing directo
 
 ### Client and recovery behavior
 
-Return the earliest future relevant boundary as `nextChangeAt`, including session expiry, WAT date change, and the next monthly schedule or closing boundary. Refresh on that boundary, foreground revalidation, or Retry. For archive publication before the next known boundary, allow explicit refresh through the shared state. Keep preview and catalogue state tied to the verified actor, business and month. Abort requests and discard decoded late responses on scope change. Withhold outputs during revalidation or when the retained view is stale. Show partial and empty states, output errors and scoped live announcements. Restore focus to the launching report tile or catalogue heading when the preview closes. Keep the complete print view accessible in DOM and use no browser storage for its private data.
+Return the earliest future relevant boundary as `nextChangeAt`, including session expiry, WAT date change, and the next monthly schedule or closing boundary. Refresh on that boundary, session revalidation, or Retry. For archive publication before the next known boundary, allow explicit refresh through the shared state. Keep preview and catalogue state tied to the verified actor, business and month. Abort requests and discard decoded late responses on scope change. Withhold outputs during revalidation or when the retained view is stale. Show partial and empty states, output errors and scoped live announcements. Restore focus to the launching report tile or catalogue heading when the preview closes. Keep the complete print view accessible in DOM and use no browser storage for its private data.
 
 ### Value sourcing
 

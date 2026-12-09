@@ -12,7 +12,6 @@ import type { ReportsView } from '../business-director/reports-contracts.ts'
 import { executiveReportFilename as reportFilename } from './reports-contracts.ts'
 import { reportMonthLabel, reportWatDate } from '../business-director/reports-contracts.ts'
 import { UnitFeedback } from '../business-director/UnitFeedback.tsx'
-import { useUnitForeground } from '../business-director/unit-hooks.ts'
 import { useRecordsExport } from '../business-director/useRecordsExport.ts'
 import { reportOutputMessages } from './report-output.ts'
 import '../employee/employee.css'
@@ -25,7 +24,6 @@ export function ExecutiveReportCatalogue({ headingRef, view, onView, onSessionIn
 }) {
   const url = `/api/executive/reports?page=${view.page}`
   const read = useEmployeeRead<ReportCatalogue>(url, onSessionInvalid), data = read.data
-  useUnitForeground(read.retry)
   const latest = data?.latestComplete, fresh = !!data && !read.loading && !read.stale
   const download = useRecordsExport({ key: `${url}:${data?.asOf}:${latest?.viewTag}:${fresh}`, url: `/api/executive/reports/${latest?.month}/export.csv`,
     enabled: fresh && !!latest?.capabilities.csv, viewTag: latest?.viewTag ?? null, filename: latest ? reportFilename(latest.month) : undefined, messages: reportOutputMessages, onSessionInvalid })

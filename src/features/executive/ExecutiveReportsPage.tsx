@@ -12,7 +12,6 @@ import { displayDate, isoWeek, shiftDate } from '../employee/date.ts'
 import type { Selection } from '../employee/contracts.ts'
 import { useEmployeeRead } from '../employee/useEmployeeRead.ts'
 import { UnitFeedback } from '../business-director/UnitFeedback.tsx'
-import { useUnitForeground } from '../business-director/unit-hooks.ts'
 import { selectionParameters } from '../business-director/units-state.ts'
 import { useRecordsExport } from '../business-director/useRecordsExport.ts'
 import { figureText } from './contracts.ts'
@@ -41,7 +40,6 @@ function ExecutiveRecordsSection({ view, onView, onSessionInvalid }: {
   if (view.businessId) params.set('businessId', view.businessId)
   params.set('page', String(view.page))
   const url = `/api/executive/performance-records?${params}`, read = useEmployeeRead<ExecutiveRecords>(url, onSessionInvalid), data = read.data
-  useUnitForeground(read.retry)
   const heading = useRef<HTMLHeadingElement>(null), id = useId(), [rangeOpen, setRangeOpen] = useState(false)
   const calendar = data ? { latestFrozenWeek: data.latestFrozenWeek, currentWeekStart: data.currentWeekStart, asOf: data.asOf } : view.calendar
   const latest = calendar?.latestFrozenWeek ?? null, anchor = view.anchor ?? (data?.selection.kind === 'week' ? data.selection.week : data?.includedWeeks.at(-1) ?? latest)

@@ -178,7 +178,7 @@ for (const [mode, port] of [['development', 3023], ['production', 3024]] as cons
       await actorWaiting
       await context.request.post(`${base}/api/auth/sign-out`, { headers: { origin: base }, data: {} })
       assert.equal((await signIn('otherDirector')).status(), 200)
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
       await page.getByRole('button', { name: new RegExp(fixture.outside.name) }).waitFor()
       releaseActor()
       await actorDone

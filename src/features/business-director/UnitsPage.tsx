@@ -13,7 +13,6 @@ import { useEmployeeRead } from '../employee/useEmployeeRead.ts'
 import { initialUnitsView, monthSelection, selectionParameters, unitsLocation } from './units-state.ts'
 import type { UnitCatalogue, UnitHistoryView, UnitParticipation, UnitRoster, UnitSummary, UnitsView } from './units-contracts.ts'
 import { UnitAvailability, UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 import { UnitHistoryDialog } from './UnitHistoryDialog.tsx'
 import { unitMissingMessage } from './UnitTaskDialog.tsx'
 import '../employee/employee.css'
@@ -40,7 +39,6 @@ export function UnitsPage({ headingRef, view: retained, onView, location, onNavi
   catalogueQuery.set('page', String(view.page))
   const url = `/api/business-director/units?${catalogueQuery}`
   const catalogue = useEmployeeRead<UnitCatalogue>(view.error ? null : url, onSessionInvalid)
-  useUnitForeground(catalogue.retry)
   const rosterQuery = new URLSearchParams(params)
   rosterQuery.set('page', String(view.rosterPage))
   const rosterUrl = view.unitId && !view.error ? `/api/business-director/units/${encodeURIComponent(view.unitId)}?${rosterQuery}` : null

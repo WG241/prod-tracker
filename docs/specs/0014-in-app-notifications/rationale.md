@@ -9,7 +9,7 @@ The database already stores completion and leave notifications, and shared role 
 1. Latest-only unread tray. Smallest interface, but permanently strands older unread messages beyond its limit.
 2. Paginated unread tray with shared receipts and a typed target registry. Reuses the prototype and real event records, with added pagination and explicit unavailable targets. Chosen.
 3. Full inbox/read archive with a new page. Better historical browsing, but adds a product surface absent from the prototype and outside the confirmed scope.
-4. Real-time connection. Faster arrival updates, but adds connection lifecycle and server work without a stated low-latency requirement. Foreground summary checks are sufficient here.
+4. Real-time connection. Faster arrival updates, with additional connection lifecycle and server work. A summary check every 30 seconds while the tab is visible meets the freshness requirement.
 
 ## Rationale
 

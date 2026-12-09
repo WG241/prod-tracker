@@ -16,7 +16,6 @@ import { recordStatuses } from './records-contracts.ts'
 import type { RecordList, RecordStatus, RecordRow, RecordsView } from './records-contracts.ts'
 import { selectionParameters } from './units-state.ts'
 import { UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 import { useRecordsExport } from './useRecordsExport.ts'
 import '../employee/employee.css'
 import '../line-manager/manager-dashboard.css'
@@ -31,7 +30,6 @@ export function PerformanceRecordsPage({ headingRef, view, onView, onSessionInva
   params.set('page', String(view.page))
   const url = `/api/business-director/performance-records?${params}`
   const read = useEmployeeRead<RecordList>(url, onSessionInvalid)
-  useUnitForeground(read.retry)
   const data = read.data, latest = data?.latestFrozenWeek ?? null
   const last = data?.includedWeeks.at(-1)
   const anchor = view.anchor ?? (data?.selection.kind === 'week' ? data.selection.week : last && latest ? last > latest ? latest : last : latest)

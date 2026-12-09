@@ -12,7 +12,6 @@ import type { Selection } from '../employee/contracts.ts'
 import { useEmployeeRead } from '../employee/useEmployeeRead.ts'
 import { TeamTrend } from '../line-manager/TeamTrend.tsx'
 import { UnitFeedback } from '../business-director/UnitFeedback.tsx'
-import { useUnitForeground } from '../business-director/unit-hooks.ts'
 import type { ExecutiveBusiness, ExecutiveDashboard, ExecutiveView } from './contracts.ts'
 import { figureText } from './contracts.ts'
 import { HierarchyLink } from './HierarchyLink.tsx'
@@ -39,7 +38,6 @@ export function ExecutiveDashboardPage({ headingRef, view, onView, onNavigate, o
   const params = new URLSearchParams(view.selection?.kind === 'week' ? { week: view.selection.week } : view.selection?.kind === 'range' ? { from: view.selection.from, to: view.selection.to } : undefined)
   params.set('businessPage', String(view.businessPage)); params.set('unitPage', String(view.unitPage))
   const url = `/api/executive/dashboard?${params}`, read = useEmployeeRead<ExecutiveDashboard>(url, onSessionInvalid), data = read.data
-  useUnitForeground(read.retry)
   useHierarchyFocus(!!data && !read.loading, window.location.pathname + window.location.search, headingRef)
   const [rangeOpen, setRangeOpen] = useState(false), rangeButton = useRef<HTMLButtonElement>(null)
   const calendar = data ? { currentWeekStart: data.currentWeekStart, asOf: data.asOf } : view.calendar

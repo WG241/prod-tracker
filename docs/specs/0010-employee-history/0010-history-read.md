@@ -14,7 +14,7 @@ Include weeks with an owned tracker or dated assignment overlap, even when they 
 
 Week, status and date filters intersect. Date ranges use inclusive task startsOn <= to and endsOn >= from, and the shared real date validation in years 0001 through 9999 with at most 366 inclusive days. The existing presets use the response's server calendar. A current or future date range can legitimately have no frozen results. Do not add current records to make a preset nonempty.
 
-Filter choices reset the page to 1, close a drawer and retain the other filters. Clear range clears only the range. Keep the view in AuthApp per user across foreground session checks, as for Home; a changed identity or role clears it. No private records or drafts enter browser storage. This does not add another routing library or require filter state in the address bar.
+Filter choices reset the page to 1, close a drawer and retain the other filters. Clear range clears only the range. Keep the view in AuthApp per user across session revalidation, as for Home; a changed identity or role clears it. No private records or drafts enter browser storage. This does not add another routing library or require filter state in the address bar.
 
 Rows use real task text/status/dates and the captured owner name. Sort by week.startsOn descending, then task.startsOn, createdAt and id ascending. Each weekly carry record stays distinct. Exclude deletedAt records. Show full filtered counts, 25 rows per page and stable keyboard row activation through a real task button/link within the existing row style. Use the existing page offset guard for huge or out of range pages. Repair the UI to the final valid page when a refreshed result shrinks.
 
@@ -53,7 +53,7 @@ Missing baseline initialization can be explained with the same shared treatment 
 
 Use the existing cancellation, sequence and session invalidation mechanisms. A changed selector clears old period data; same selection refresh failures may retain its original result and asOf with a stale notice. A late older response cannot change a newer selection or closed drawer. Closing and reopening a drawer fetches the current authorized record.
 
-nextChangeAt is the next future persisted week freeze relevant to the candidate coverage, bounded by the next normal Saturday WAT freeze for a not yet created week. It causes the same known boundary refresh as Home. Do not add general polling; pending capture and later decisions can be refreshed with Retry or foreground revalidation. Preserve filter/anchor state while withholding private content during that revalidation.
+nextChangeAt is the next future persisted week freeze relevant to the candidate coverage, bounded by the next normal Saturday WAT freeze for a not yet created week. It causes the same known boundary refresh as Home. Do not add general polling; pending capture and later decisions can be refreshed with Retry or session revalidation. Preserve filter/anchor state while withholding private content during that revalidation.
 
 ## Critical checks
 

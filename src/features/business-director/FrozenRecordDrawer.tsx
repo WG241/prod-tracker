@@ -11,7 +11,6 @@ import { Pagination } from '../employee/Pagination.tsx'
 import { useEmployeeRead } from '../employee/useEmployeeRead.ts'
 import type { FrozenRecord, RecordsView } from './records-contracts.ts'
 import { UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 
 const missing = 'This frozen record is not available.'
 export function FrozenRecordDrawer({ target, onPage, onClose, onDenied, onSessionInvalid, openerRef, headingRef }: {
@@ -20,7 +19,6 @@ export function FrozenRecordDrawer({ target, onPage, onClose, onDenied, onSessio
 }) {
   const url = `/api/business-director/performance-records/people/${encodeURIComponent(target.personId)}/weeks/${target.week}?page=${target.page}`
   const read = useEmployeeRead<FrozenRecord>(url, onSessionInvalid, missing)
-  useUnitForeground(read.retry)
   const content = useRef<HTMLDivElement>(null)
   const [banner, setBanner] = useState(true)
   const data = read.data

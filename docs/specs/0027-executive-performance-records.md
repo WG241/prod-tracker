@@ -70,7 +70,7 @@ CSV columns use the table order and names. Week starting is the ISO Monday. Use 
 
 ### Recovery and accessibility
 
-Use the earliest relevant session expiry, WAT midnight or selected freeze after `asOf` as `nextChangeAt`. Revalidate on that boundary, foreground, and Retry. Delayed archive publication becomes visible on refresh. Bind table and CSV requests to the verified actor and effective selection. Abort pending requests and discard late decoded data after a change, including changes during download. During revalidation disable export. A transient failure may retain the same verified selection with a stale label. Clear its data on denial or identity change. Use the shared table, field labels, empty state, focus, and announcement patterns. Monthly catalogue state stays independent once Feature 28 is present.
+Use the earliest relevant session expiry, WAT midnight or selected freeze after `asOf` as `nextChangeAt`. Revalidate on that boundary, during session revalidation, and on Retry. Delayed archive publication becomes visible on refresh. Bind table and CSV requests to the verified actor and effective selection. Abort pending requests and discard late decoded data after a change, including changes during download. During revalidation disable export. A transient failure may retain the same verified selection with a stale label. Clear its data on denial or identity change. Use the shared table, field labels, empty state, focus, and announcement patterns. Monthly catalogue state stays independent once Feature 28 is present.
 
 ### Value sourcing
 

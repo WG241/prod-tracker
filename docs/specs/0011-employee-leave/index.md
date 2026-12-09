@@ -70,7 +70,7 @@ For REPAIR_REQUIRED, current is null and every capability false. The page shows 
 
 The reason code is LEAVE_REPAIR_REQUIRED for repair, LEAVE_CONFLICT for an existing coherent period, DATE_UNAVAILABLE at the terminal date boundary, and null when creation is allowed. No caller supplied clock affects those values.
 
-nextChangeAt is the next WAT midnight, also considering any earlier future cancellation event in legacy evidence. Refresh at that boundary, on explicit Retry and through existing foreground session revalidation. No general polling and no GET writes. The page needs no pagination because it exposes one current/upcoming state, not a list.
+nextChangeAt is the next WAT midnight, also considering any earlier future cancellation event in legacy evidence. Refresh at that boundary, on explicit Retry and through existing session revalidation. No general polling and no GET writes. The page needs no pagination because it exposes one current/upcoming state, not a list.
 
 ### UI and integration
 

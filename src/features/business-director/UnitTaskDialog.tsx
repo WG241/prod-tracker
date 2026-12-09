@@ -10,7 +10,6 @@ import { Pagination } from '../employee/Pagination.tsx'
 import { useEmployeeRead } from '../employee/useEmployeeRead.ts'
 import type { UnitTaskDetail, UnitHistoryView } from './units-contracts.ts'
 import { UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 
 export const unitMissingMessage = 'This unit record is not available.'
 export function UnitTaskDialog({ unitId, history, onHistory, onClose, onDenied, onSessionInvalid, fallbackRef }: {
@@ -20,7 +19,6 @@ export function UnitTaskDialog({ unitId, history, onHistory, onClose, onDenied, 
   const detail = history.detail!
   const url = `/api/business-director/units/${encodeURIComponent(unitId)}/people/${encodeURIComponent(history.personId)}/tasks/${encodeURIComponent(detail.id)}?week=${detail.week}&commentPage=${detail.commentPage}`
   const read = useEmployeeRead<UnitTaskDetail>(url, onSessionInvalid, unitMissingMessage)
-  useUnitForeground(read.retry)
   const focus = useRef<HTMLDivElement>(null)
   useEffect(() => { if (read.error === unitMissingMessage) onDenied() }, [read.error, onDenied])
   const data = read.data

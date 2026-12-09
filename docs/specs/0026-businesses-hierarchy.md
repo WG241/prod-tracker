@@ -86,7 +86,7 @@ Apply Feature 25’s authentication order. Missing, expired or revoked sessions 
 
 ### Client and recovery behavior
 
-Use shared semantic tables, real links and buttons, responsive wrappers and visible focus. Provide the same released values to accessible data tables as to the charts. Announce refreshed scope, period and unavailable states. Keep request state bound to actor, role, scope and period, abort outdated requests and ignore old decoded responses. Refetch at `nextChangeAt`, foreground revalidation, or Retry. On service failure label same scope retained data stale. On denial or actor change clear private data and close the old detail. Missing and withheld data never appear as zero.
+Use shared semantic tables, real links and buttons, responsive wrappers and visible focus. Provide the same released values to accessible data tables as to the charts. Announce refreshed scope, period and unavailable states. Keep request state bound to actor, role, scope and period, abort outdated requests and ignore old decoded responses. Refetch at `nextChangeAt`, session revalidation, or Retry. On service failure label same scope retained data stale. On denial or actor change clear private data and close the old detail. Missing and withheld data never appear as zero.
 
 ### Value sourcing
 

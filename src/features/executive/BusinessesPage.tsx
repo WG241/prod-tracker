@@ -8,7 +8,6 @@ import type { Selection } from '../employee/contracts.ts'
 import { useEmployeeRead } from '../employee/useEmployeeRead.ts'
 import { selectionParameters } from '../business-director/units-state.ts'
 import { UnitFeedback } from '../business-director/UnitFeedback.tsx'
-import { useUnitForeground } from '../business-director/unit-hooks.ts'
 import type { HierarchyRead, DirectorLabel, BusinessDetail, UnitDetail } from './hierarchy-contracts.ts'
 import type { Figure } from './contracts.ts'
 import { figureText } from './contracts.ts'
@@ -33,7 +32,6 @@ export function BusinessesPage({ location, headingRef, onNavigate, onSessionInva
   if (!route.unitId) params.set('page', String(route.page))
   const endpoint = `/api/executive/businesses${route.businessId ? `/${encodeURIComponent(route.businessId)}${route.unitId ? `/units/${encodeURIComponent(route.unitId)}` : ''}` : ''}?${params}`
   const read = useEmployeeRead<HierarchyRead>(route.error ? null : endpoint, onSessionInvalid, 'This business or unit is not available for the selected period.')
-  useUnitForeground(read.retry)
   const data = read.data, selection = data?.selection ?? route.selection
   useHierarchyFocus(!!data && !read.loading || !!read.error || !!route.error, location, headingRef)
   const effectiveLocation = hierarchyLocation(selection, route.businessId, route.unitId, route.page)

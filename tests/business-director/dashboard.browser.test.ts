@@ -102,7 +102,7 @@ for (const [mode, port] of [['development', 3021], ['production', 3022]] as cons
       const otherSignIn = await context.request.post(`${base}/api/auth/sign-in`, { headers: { origin: base },
         data: { email: fixture.people.get('otherDirector')!.email, password: fixture.password } })
       assert.equal(otherSignIn.status(), 200)
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
       await page.getByRole('heading', { name: fixture.other.name, exact: true }).waitFor()
       assert.equal(await page.getByRole('heading', { name: fixture.business.name, exact: true }).count(), 0)
       assert.equal(await page.getByText(fixture.people.get('manager')!.name, { exact: true }).count(), 0)

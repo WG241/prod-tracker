@@ -13,6 +13,9 @@ import { workspaces } from '../workspace/config.ts'
 import { isPasswordRecoveryNotice, roleRoutes } from './contracts.ts'
 import type { SessionContext } from './contracts.ts'
 import { authRequest, SessionError } from './api.ts'
+import { notifySessionChanged, sessionChanged, sessionChannel } from './session-change.ts'
+import { startVisibleInterval } from './visible-interval.ts'
+import { WorkspaceReadCache, WorkspaceReadContext } from './workspace-read-cache.ts'
 import { SignIn } from './SignIn.tsx'
 import { useRetryDelay } from './useRetryDelay.ts'
 import './auth.css'
@@ -130,8 +133,7 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
   const lastReviewCommit = useRef<string | null>(null)
   useEffect(() => {
     if (!activeManager) return
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') retryApprovalSummary() }, 30000)
-    return () => window.clearInterval(timer)
+    return startVisibleInterval(retryApprovalSummary, 30000)
   }, [activeManager, retryApprovalSummary])
   useEffect(() => {
     if (managerRecord?.phase === 'committed' && managerRecord.id !== lastReviewCommit.current) {
@@ -309,6 +311,7 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
 }
 
 export function AuthApp() {
+  const [workspaceReads] = useState(() => new WorkspaceReadCache())
   const [operations] = useState(() => new TaskOperations())
   const [leaveOperations] = useState(() => new LeaveOperations())
   const [preferences] = useState(() => new PreferenceOperations())
@@ -335,6 +338,12 @@ export function AuthApp() {
   const hasContext = useRef(false)
   useAnnouncementReset(context ? `${context.user.id}:${context.role}` : `session:${revision}`)
 
+  useEffect(() => {
+    const subscriptions = [operations, leaveOperations, preferences, managerOperations, managerLeaveOperations]
+      .map((store) => store.subscribe(workspaceReads.clear))
+    return () => { subscriptions.forEach((unsubscribe) => unsubscribe()) }
+  }, [workspaceReads, operations, leaveOperations, preferences, managerOperations, managerLeaveOperations])
+
   function reauthenticate(confirmed: boolean) {
     passwordPending.current = false
     controller.current?.abort()
@@ -352,6 +361,7 @@ export function AuthApp() {
     setLeaveView(initialLeaveView(''))
     setContext(null)
     setState('loading')
+    notifySessionChanged()
     window.location.replace(confirmed ? '/sign-in?notice=password-changed' : '/sign-in?notice=password-outcome-unknown')
   }
   const recoverPassword = useEffectEvent(() => reauthenticate(false))
@@ -362,6 +372,7 @@ export function AuthApp() {
     if (url.searchParams.has('notice')) { url.searchParams.delete('notice'); window.history.replaceState(null, '', url.pathname + url.search + url.hash) }
     async function resolveSession() {
       if (passwordPending.current) { recoverPassword(); return }
+      workspaceReads.clear()
       const version = ++requestVersion.current
       controller.current?.abort()
       const abort = new AbortController()
@@ -417,26 +428,29 @@ export function AuthApp() {
       }
     }
     void resolveSession()
-    const visibility = () => {
-      if (!protectedView.current) return
-      if (passwordPending.current) { recoverPassword(); return }
-      if (document.visibilityState === 'hidden') { controller.current?.abort(); ++requestVersion.current }
-      else void resolveSession()
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && protectedView.current) void resolveSession()
     }
-    const foreground = () => { if (protectedView.current && document.visibilityState === 'visible') void resolveSession() }
-    document.addEventListener('visibilitychange', visibility)
-    window.addEventListener('focus', foreground)
-    window.addEventListener('pageshow', foreground)
-    return () => { controller.current?.abort(); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('focus', foreground); window.removeEventListener('pageshow', foreground) }
-  }, [revision, startRetry, operations, leaveOperations, preferences, notifications, managerOperations, managerLeaveOperations])
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(sessionChannel) : null
+    if (channel) channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data === sessionChanged && protectedView.current) void resolveSession()
+    }
+    window.addEventListener('pageshow', restore)
+    return () => {
+      controller.current?.abort()
+      channel?.close()
+      window.removeEventListener('pageshow', restore)
+    }
+  }, [revision, startRetry, operations, leaveOperations, preferences, notifications, managerOperations, managerLeaveOperations, workspaceReads])
   if (state === 'anonymous') return <SignIn notice={notice} />
-  if (state === 'ready' && context) return <AuthenticatedWorkspace
+  if (state === 'ready' && context) return <WorkspaceReadContext value={workspaceReads}><AuthenticatedWorkspace
     key={preferenceActor(context)}
     leaveOperations={leaveOperations} leaveView={leaveView} onLeaveView={setLeaveView}
     historyView={historyView} onHistoryView={setHistoryView} operations={operations}
     context={context} notice={notice} employeeView={employeeView} onEmployeeView={setEmployeeView}
     onSessionInvalid={() => {
       if (passwordPending.current) { reauthenticate(false); return }
+      workspaceReads.clear()
       hasContext.current = false
       clearWorkspaceOperations(operations, leaveOperations)
       managerOperations.clear()
@@ -455,7 +469,7 @@ export function AuthApp() {
     managerLeaveOperations={managerLeaveOperations}
     onPasswordPending={(pending) => { passwordPending.current = pending }}
     onReauthenticate={reauthenticate}
-  />
+  /></WorkspaceReadContext>
   if (state === 'loading') {
     return <main className="auth-pending auth-pending-loading">
       <BrandLoader label="Loading workspace…" />

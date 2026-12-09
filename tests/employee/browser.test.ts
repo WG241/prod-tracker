@@ -171,7 +171,7 @@ test('AC-6 authorization failure clears private content and revalidates session'
   })
 })
 
-test('AC-6 a late older Home response cannot replace the new period, and foreground revalidation preserves its anchor', async () => {
+test('AC-6 a late older Home response cannot replace the new period, and history restoration preserves its anchor', async () => {
   await pageFor(async (page) => {
     const initial = await page.locator('.employee-period-label').innerText()
     let release: () => void = () => {}, intercepted: () => void = () => {}
@@ -198,9 +198,9 @@ test('AC-6 a late older Home response cannot replace the new period, and foregro
     await page.locator('.employee-week-card[aria-busy="true"]').waitFor({ state: 'hidden' })
     const selected = await page.locator('.employee-period-label').innerText()
     const refreshed = page.waitForResponse((response) => response.url().includes('/api/employee/home?week=') && response.status() === 200)
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
     await refreshed
     assert.equal(await page.locator('.employee-period-label').innerText(), selected)
-    evidence.push({ id: 'selection-race-and-foreground', description: 'Delayed prior period is cancelled; a fresh session check reloads the selected week without changing its anchor.' })
+    evidence.push({ id: 'selection-race-and-history-restore', description: 'Delayed prior period is cancelled. Restoring a cached page checks the session and reloads the selected week without changing its anchor.' })
   })
 })

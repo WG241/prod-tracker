@@ -145,7 +145,7 @@ Use shared busy buttons with duplicate activation guards. Confirm before complet
 
 After confirmed commit, refresh the current Home selection and any still open matching drawer. Preserve page/view/anchor when still valid. If deletion empties a page, explicitly navigate to the last valid page and requery rather than leave a blank success state. Refresh failures after commit say the change was saved and the view may be stale; they never claim the write failed. Replaying a committed command produces no duplicate success announcement or telemetry event.
 
-Closing a modal detaches that view but does not discard the operation record or imply rollback. The owner above modal lifetime handles late known results and refreshes only a still matching workspace. Foreground revalidation withholds that operation's private content until the same actor is reauthorized. Sign out, identity/role change and 401/403 clear private operation records and prevent old callbacks from populating a new context. Period changes do not turn a pending create/comment into a new intent. Keep the write operation's confirmed result distinct from a subsequent read failure.
+Closing a modal detaches that view but does not discard the operation record or imply rollback. The owner above modal lifetime handles late known results and refreshes only a still matching workspace. Session revalidation withholds that operation's private content until the same actor is reauthorized. Sign out, identity/role change and 401/403 clear private operation records and prevent old callbacks from populating a new context. Period changes do not turn a pending create/comment into a new intent. Keep the write operation's confirmed result distinct from a subsequent read failure.
 
 ### Value sourcing
 

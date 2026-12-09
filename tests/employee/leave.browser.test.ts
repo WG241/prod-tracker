@@ -156,14 +156,14 @@ test('AC10 acknowledged saves with failed reads retry the read without another m
   })
 })
 
-test('AC10 same actor foreground revalidation hides private content and retains draft', async () => {
+test('AC10 restoring a cached leave page for the same actor hides private content and retains draft', async () => {
   await pageFor(async (page) => {
     await fill(page, 4, 11)
     let release: () => void = () => {}, reached: () => void = () => {}
     const gate = new Promise<void>((resolve) => { release = resolve }), ready = new Promise<void>((resolve) => { reached = resolve })
     await page.route('**/api/session', async (route) => { reached(); await gate; await route.continue() })
-    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await ready
-    await page.getByRole('status', { name: 'Loading workspace…' }).waitFor()
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))); await ready
+    await page.getByRole('status', { name: 'Loading…', exact: true }).waitFor()
     assert.equal(await page.getByLabel('Start date', { exact: true }).count(), 0)
     release(); await page.getByRole('button', { name: 'Confirm leave' }).waitFor()
     assert.equal(await page.getByLabel('Start date', { exact: true }).inputValue(), date(4))

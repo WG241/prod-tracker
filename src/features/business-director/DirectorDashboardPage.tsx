@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Clock, FileText, Hourglass, List, OctagonAlert, Umbrella, X } from 'lucide-react'
 import { AnnounceEvent } from '../../components/accessibility/Announcements.tsx'
@@ -77,7 +77,6 @@ export function DirectorDashboardPage({ headingRef, view, onView, onSessionInval
 }) {
   const params = parameters(view)
   const read = useEmployeeRead<DirectorDashboard>(`/api/business-director/dashboard${params ? `?${params}` : ''}`, onSessionInvalid)
-  const { retry } = read
   const data = read.data
   const [rangeOpen, setRangeOpen] = useState(false)
   const rangeButton = useRef<HTMLButtonElement>(null)
@@ -94,12 +93,6 @@ export function DirectorDashboardPage({ headingRef, view, onView, onSessionInval
   const refresh = () => { setAttempt((old) => old + 1); read.retry(); headingRef.current?.focus() }
   const select = (selection: Selection, nextAnchor = anchor) => onView({ selection, anchor: nextAnchor, pages: {} })
   const onPage = (section: DirectorSection, page: number) => { onView({ ...view, pages: { ...view.pages, [section]: page } }); headingRef.current?.focus() }
-  useEffect(() => {
-    const foreground = () => { if (document.visibilityState === 'visible') retry() }
-    window.addEventListener('focus', foreground)
-    document.addEventListener('visibilitychange', foreground)
-    return () => { window.removeEventListener('focus', foreground); document.removeEventListener('visibilitychange', foreground) }
-  }, [retry])
   const pendingMessage = data?.backlog.unavailable ? 'Some pending routing could not be verified. Only verified requests are shown.' : ''
   return <div className="manager-dashboard director-dashboard">
     <div className="employee-heading manager-heading"><div><p className="eyebrow">Business overview</p>

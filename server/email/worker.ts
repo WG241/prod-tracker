@@ -1,6 +1,6 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.ts'
 import { readEmailConfig } from './config.ts'
-import { hasPreviewDirectory, persistPreview, prunePreviews } from './preview.ts'
+import { nextPreviewCleanupAt, persistPreview, prunePreviews } from './preview.ts'
 import { claimEmail, dispatchConfigurationMatches, settleEmail, stillDispatchable } from './queue.ts'
 import type { MailDiagnostic } from './queue.ts'
 import { sendResend } from './resend.ts'
@@ -18,9 +18,11 @@ function diagnostic(code: MailDiagnostic) {
 }
 
 const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds).unref())
+const recoveryInterval = 30_000
 
 export function startEmailWorker(db: PrismaClient) {
   let active: Promise<void> | undefined
+  let timer: NodeJS.Timeout | undefined
   let wakePending = false
   let stopped = false
   let lastExternal = -Infinity
@@ -34,8 +36,22 @@ export function startEmailWorker(db: PrismaClient) {
   async function pass() {
     const config = readEmailConfig()
     const deadline = performance.now() + 20000
-    try { if (await hasPreviewDirectory()) await withPreviewLock(() => prunePreviews()) }
-    catch { diagnostic('EMAIL_DELIVERY_FAILED') }
+    let nextWake = config.mode === 'off' ? Infinity : Date.now() + recoveryInterval
+    try {
+      let cleanupAt = await nextPreviewCleanupAt()
+      if (cleanupAt !== null && cleanupAt <= Date.now()) {
+        await withPreviewLock(() => prunePreviews())
+        cleanupAt = await nextPreviewCleanupAt()
+      }
+      if (cleanupAt !== null) nextWake = Math.min(nextWake, cleanupAt)
+    } catch {
+      diagnostic('EMAIL_DELIVERY_FAILED')
+      nextWake = Math.min(nextWake, Date.now() + recoveryInterval)
+    }
+    if (!stopped && Number.isFinite(nextWake)) {
+      const delay = Math.min(Math.max(1000, nextWake - Date.now()), 2_147_483_647)
+      timer = setTimeout(wake, delay).unref()
+    }
     if (config.mode === 'off') return
     if (config.mode === 'invalid' && !reportedInvalid) diagnostic('EMAIL_CONFIGURATION_INVALID')
     reportedInvalid = config.mode === 'invalid'
@@ -71,17 +87,17 @@ export function startEmailWorker(db: PrismaClient) {
   function wake() {
     if (stopped) return
     if (active) { wakePending = true; return }
+    clearTimeout(timer)
     active = Promise.resolve().then(pass).catch(() => diagnostic('EMAIL_DELIVERY_FAILED')).finally(() => {
       active = undefined
       if (wakePending) { wakePending = false; wake() }
     })
   }
-  const timer = setInterval(wake, 30000).unref()
   notifyWorker = wake
   wake()
   return async () => {
     stopped = true
-    clearInterval(timer)
+    clearTimeout(timer)
     if (notifyWorker === wake) notifyWorker = undefined
     if (active) await Promise.race([active, pause(12000)])
   }

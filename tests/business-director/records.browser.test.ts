@@ -208,7 +208,7 @@ for (const [mode, port] of [['development', 3027], ['production', 3028]] as cons
         armClock = false; offline = true
         await route.fulfill({ response, json: data })
       })
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
       await page.getByRole('button', { name: 'Reload latest', exact: true }).waitFor()
       assert.equal(await exportButton.isDisabled(), true)
       assert.equal(await opener.isVisible(), true)
@@ -229,7 +229,7 @@ for (const [mode, port] of [['development', 3027], ['production', 3028]] as cons
       await exportButton.click(); await actorWaiting
       await context.request.post(`${base}/api/auth/sign-out`, { headers: { origin: base }, data: {} })
       assert.equal((await signIn('otherDirector')).status(), 200)
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
       await page.getByRole('button', { name: new RegExp(fixture.people.get('otherDirector')!.name) }).waitFor()
       await page.getByText('No verified records to show. Results are incomplete.', { exact: true }).waitFor()
       releaseActor(); await actorDone

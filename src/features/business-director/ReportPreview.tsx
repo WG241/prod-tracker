@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Dialog } from '../../components/ui/Dialog.tsx'
 import { Button } from '../../components/ui/Button.tsx'
@@ -10,7 +10,6 @@ import { reportFilename } from './reports-contracts.ts'
 import { ReportContent } from './ReportContent.tsx'
 import { PrintableReport } from './PrintableReport.tsx'
 import { UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 import { useRecordsExport } from './useRecordsExport.ts'
 import { reportOutputMessages } from './report-output.ts'
 
@@ -27,9 +26,7 @@ export function ReportPreview({ month, page, printFocus, onPage, onClose, onSess
   const key = `${url}:${data?.asOf}:${data?.viewTag}:${eligible}`
   const printData = state.key === key ? state.payload : null, printing = state.key === key && state.busy
   const message = state.key === key ? state.message : '', needsRefresh = state.key === key && state.needsRefresh
-  const refresh = read.retry, focusPrint = useRef(printFocus)
-  const retry = useCallback(() => { if (!printData && !active.current) refresh() }, [printData, refresh])
-  useUnitForeground(retry)
+  const focusPrint = useRef(printFocus)
   const download = useRecordsExport({ key, url: `${base}/export.csv`, viewTag: data?.viewTag ?? null, filename: reportFilename(month), enabled: eligible && !printData,
     messages: reportOutputMessages, onSessionInvalid })
   useLayoutEffect(() => {

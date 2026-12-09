@@ -10,7 +10,6 @@ import { ReportPreview } from './ReportPreview.tsx'
 import type { ReportCatalogue, ReportsView } from './reports-contracts.ts'
 import { reportFilename, reportMonthLabel, reportWatDate } from './reports-contracts.ts'
 import { UnitFeedback } from './UnitFeedback.tsx'
-import { useUnitForeground } from './unit-hooks.ts'
 import { useRecordsExport } from './useRecordsExport.ts'
 import { reportOutputMessages } from './report-output.ts'
 import '../employee/employee.css'
@@ -22,7 +21,6 @@ export function ReportsPage({ headingRef, view, onView, onSessionInvalid }: {
 }) {
   const url = `/api/business-director/reports?page=${view.page}`
   const read = useEmployeeRead<ReportCatalogue>(url, onSessionInvalid), data = read.data
-  useUnitForeground(read.retry)
   const latest = data?.latestComplete, fresh = !!data && !read.loading && !read.stale
   const download = useRecordsExport({ key: `${url}:${data?.asOf}:${latest?.viewTag}:${fresh}`, url: `/api/business-director/reports/${latest?.month}/export.csv`,
     enabled: fresh && !!latest, viewTag: latest?.viewTag ?? null, filename: latest ? reportFilename(latest.month) : undefined, messages: reportOutputMessages, onSessionInvalid })

@@ -78,7 +78,7 @@ All routes use GET under `/api/executive`. Apply same origin read guards, no sto
 
 ### Client and recovery behavior
 
-Refresh at the earliest relevant session expiry, WAT midnight, next report schedule or selected week freeze after `asOf`, on foreground revalidation, or on Retry. Delay output while revalidating. Retain data on a transient failure only for the same verified actor and month, with stale feedback. Abort requests and discard late bodies, generated attachments, and print data on actor change or when the selected month changes or closes. Clear any retained data on denial. Use the shared dialog focus and status announcements. Restore focus to the launch control or catalogue heading if the tile has gone. Keep the Feature 27 filters and page intact during report interactions.
+Refresh at the earliest relevant session expiry, WAT midnight, next report schedule or selected week freeze after `asOf`, on session revalidation, or on Retry. Delay output while revalidating. Retain data on a transient failure only for the same verified actor and month, with stale feedback. Abort requests and discard late bodies, generated attachments, and print data on actor change or when the selected month changes or closes. Clear any retained data on denial. Use the shared dialog focus and status announcements. Restore focus to the launch control or catalogue heading if the tile has gone. Keep the Feature 27 filters and page intact during report interactions.
 
 ### Value sourcing
 
