@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { AnnounceEvent } from '../../components/accessibility/Announcements.tsx'
 import { BrandLoader } from '../../components/ui/BrandLoader.tsx'
@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button.tsx'
 import { Card } from '../../components/ui/Card.tsx'
 import { NoticeToast } from '../../components/ui/NoticeToast.tsx'
 import type { SessionContext } from '../auth/contracts.ts'
+import { WorkspaceReadContext } from '../auth/workspace-read-cache.ts'
 import type { ProfileResponse } from './contracts.ts'
 import { ProfileHeading, ProfilePage } from './ProfilePage.tsx'
 import { PasswordDialog } from './PasswordDialog.tsx'
@@ -14,6 +15,7 @@ import type { PreferenceOperations } from './preference-operations.ts'
 
 type ProfileResult = { attempt: number; data: ProfileResponse } | { attempt: number; error: string }
 const loadError = 'Your profile could not be loaded. Please try again.'
+const profileEndpoint = '/api/account/profile'
 
 export function AccountProfile({ context, headingRef, onSessionInvalid, onSignOut, signingOut, signOutRetrySeconds, preferenceOperations, onPasswordPending, onReauthenticate }: {
   context: SessionContext
@@ -26,7 +28,11 @@ export function AccountProfile({ context, headingRef, onSessionInvalid, onSignOu
   onPasswordPending: (pending: boolean) => void
   onReauthenticate: (confirmed: boolean) => void
 }) {
-  const [result, setResult] = useState<ProfileResult | null>(null)
+  const cache = useContext(WorkspaceReadContext)
+  const [result, setResult] = useState<ProfileResult | null>(() => {
+    const saved = cache?.get<ProfileResponse>(profileEndpoint)
+    return saved ? { attempt: 0, data: saved.data } : null
+  })
   const [attempt, setAttempt] = useState(0)
   const retryButton = useRef<HTMLButtonElement>(null)
   const preferenceControl = useRef<HTMLInputElement>(null)
@@ -54,8 +60,17 @@ export function AccountProfile({ context, headingRef, onSessionInvalid, onSignOu
   useEffect(() => {
     const controller = new AbortController()
     void (async () => {
+      await Promise.resolve()
+      if (controller.signal.aborted) return
+      const saved = attempt === 0 ? cache?.get<ProfileResponse>(profileEndpoint) : undefined
+      if (saved) {
+        setResult((current) => current && 'data' in current && current.data === saved.data ? current : { attempt, data: saved.data })
+        return
+      }
+      const generation = cache?.generation ?? 0
+      cache?.forget(profileEndpoint)
       try {
-        const response = await fetch('/api/account/profile', {
+        const response = await fetch(profileEndpoint, {
           credentials: 'same-origin', cache: 'no-store',
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
         })
@@ -77,13 +92,14 @@ export function AccountProfile({ context, headingRef, onSessionInvalid, onSignOu
           return
         }
         focusHeading.current = retryButton.current !== null && document.activeElement === retryButton.current
+        cache?.save(profileEndpoint, data, null, generation)
         setResult({ attempt, data })
       } catch {
         if (!controller.signal.aborted) setResult({ attempt, error: loadError })
       }
     })()
     return () => controller.abort()
-  }, [attempt, expectedEmail, expectedRole])
+  }, [attempt, cache, expectedEmail, expectedRole])
 
   useLayoutEffect(() => {
     if (focusHeading.current && result && 'data' in result) {

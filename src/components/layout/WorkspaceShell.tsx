@@ -9,7 +9,7 @@ import { Avatar } from '../ui/Avatar.tsx'
 import { Button, IconButton } from '../ui/Button.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 
-export function WorkspaceShell({ workspace, selected, onSelect, headingRef, developmentControls, navigation, onNavigate, onSignOut, signingOut, signOutRetrySeconds = 0, notificationControls, approvalCount = 0, children }: {
+export function WorkspaceShell({ workspace, selected, onSelect, headingRef, developmentControls, navigation, onNavigate, onSignOut, signingOut, signOutRetrySeconds = 0, notificationControls, approvalCount = 0, onResetDestination, children }: {
   workspace: WorkspaceConfig
   selected: string
   onSelect: (destination: string) => void
@@ -21,6 +21,7 @@ export function WorkspaceShell({ workspace, selected, onSelect, headingRef, deve
   signingOut?: boolean
   signOutRetrySeconds?: number
   approvalCount?: number
+  onResetDestination?: () => void
   notificationControls?: { onSessionInvalid: () => void; operations: NotificationOperations; onTarget: (target: Exclude<NotificationTarget, { kind: 'UNAVAILABLE' }>) => void }
   children: ReactNode
 }) {
@@ -110,7 +111,8 @@ export function WorkspaceShell({ workspace, selected, onSelect, headingRef, deve
       </aside>
       <div className="workspace-body">
         <header className="workspace-topbar">
-          <div className="workspace-crumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>{selected}</strong></div>
+          <div className="workspace-crumb"><span>Workspace</span><span aria-hidden="true">/</span>{onResetDestination
+            ? <button type="button" className="workspace-reset-crumb" onClick={onResetDestination} aria-label={`Reset ${selected}`}>{selected}</button> : <strong>{selected}</strong>}</div>
           <div className="workspace-top-actions">
             {navigation ? <time dateTime={new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(displayDate)}>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(displayDate)}</time> : <time dateTime="2026-10-19"><span className="sr-only">Sample date: </span>Mon, 19 Oct 2026</time>}
             {notificationControls ? <NotificationTray open={notificationsOpen} {...notificationControls} onOpenChange={(open) => {

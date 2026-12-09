@@ -23,15 +23,23 @@ async function previewDirectory(root: string, create: boolean) {
   return path
 }
 
-async function prune(path: string, now: number, space: number, keep?: string) {
+async function previewFiles(path: string) {
   const files = []
   for (const name of await readdir(path)) {
     if (!owned.test(name)) continue
     const file = join(path, name)
-    const info = await lstat(file)
-    if (!info.isFile() || info.isSymbolicLink()) continue
-    if (info.mtimeMs + retention <= now && name !== keep) { await unlink(file); continue }
+    const info = await lstat(file).catch((error: unknown) => { if (missing(error)) return null; throw error })
+    if (!info?.isFile() || info.isSymbolicLink()) continue
     files.push({ name, file, time: info.mtimeMs, size: info.size })
+  }
+  return files
+}
+
+async function prune(path: string, now: number, space: number, keep?: string) {
+  const files = []
+  for (const { name, file, time, size } of await previewFiles(path)) {
+    if (time + retention <= now && name !== keep) { await unlink(file); continue }
+    files.push({ name, file, time, size })
   }
   let used = files.reduce((total, file) => total + file.size, space)
   for (const file of files.sort((a, b) => a.time - b.time || a.name.localeCompare(b.name))) {
@@ -48,7 +56,18 @@ export async function prunePreviews(root = process.cwd()) {
   if (path) await prune(path, Date.now(), 0)
 }
 
-export async function hasPreviewDirectory(root = process.cwd()) { return (await previewDirectory(root, false)) !== null }
+export async function nextPreviewCleanupAt(root = process.cwd()) {
+  const path = await previewDirectory(root, false)
+  if (!path) return null
+  let next = Infinity
+  let used = 0
+  for (const { time, size } of await previewFiles(path)) {
+    next = Math.min(next, time + retention)
+    used += size
+  }
+  if (used > budget) return Date.now()
+  return Number.isFinite(next) ? next : null
+}
 
 export async function persistPreview(id: string, message: MessageSnapshot, root = process.cwd()) {
   const name = `${id}.json`

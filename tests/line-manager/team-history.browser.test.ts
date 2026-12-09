@@ -81,7 +81,7 @@ for (const [mode, port] of [['development', 3022], ['production', 3023]] as cons
       // A same actor session check withholds private content, closes the drawer, and restores drill intent.
       await task.click()
       await drawer.getByRole('heading', { name: fixture.blockerTitle }).waitFor()
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
       await drawer.waitFor({ state: 'hidden' })
       await heading.waitFor()
       assert.equal(await page.getByLabel('Task status').inputValue(), 'BLOCKED')

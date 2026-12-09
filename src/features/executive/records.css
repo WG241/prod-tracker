@@ -1,0 +1,7 @@
+.executive-records-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-4); margin-bottom: var(--spacing-6); }
+.executive-records-heading p { color: var(--color-muted); font-size: var(--text-sm); margin-top: var(--spacing-1); }
+.executive-records .records-toolbar > .ui-field { min-width: 190px; }
+.executive-records .employee-week-controls { max-width: 100%; flex-wrap: wrap; }
+.executive-records .records-table-card { margin-top: var(--spacing-4); }
+.executive-records .records-table-card th { font-weight: var(--font-weight-medium); }
+@media (max-width: 639px) { .executive-records-heading { align-items: flex-start; flex-wrap: wrap; } .executive-records .records-toolbar > .ui-field { width: 100%; } .executive-records .employee-period-label { min-width: 8rem; } }

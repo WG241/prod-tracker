@@ -13,6 +13,9 @@ import { workspaces } from '../workspace/config.ts'
 import { isPasswordRecoveryNotice, roleRoutes } from './contracts.ts'
 import type { SessionContext } from './contracts.ts'
 import { authRequest, SessionError } from './api.ts'
+import { notifySessionChanged, sessionChanged, sessionChannel } from './session-change.ts'
+import { startVisibleInterval } from './visible-interval.ts'
+import { WorkspaceReadCache, WorkspaceReadContext } from './workspace-read-cache.ts'
 import { SignIn } from './SignIn.tsx'
 import { useRetryDelay } from './useRetryDelay.ts'
 import './auth.css'
@@ -29,6 +32,12 @@ import { LeaveOperations } from '../employee/leave-operations.ts'
 import { clearWorkspaceOperations, restoreWorkspaceOperations, sessionActor } from './workspace-operations.ts'
 import { ManagerOperations } from '../line-manager/manager-operations.ts'
 import type { DashboardSelectionState } from '../line-manager/dashboard-view.ts'
+import type { DirectorView } from '../business-director/contracts.ts'
+import { initialUnitsView, unitsLocation } from '../business-director/units-state.ts'
+import { initialRecordsView } from '../business-director/records-contracts.ts'
+import { initialReportsView } from '../business-director/reports-contracts.ts'
+import { initialExecutiveView } from '../executive/contracts.ts'
+import { initialExecutiveRecordsView } from '../executive/records-contracts.ts'
 import { initialTeamHistoryView } from '../line-manager/team-history-contracts.ts'
 import { initialApprovalsView } from '../line-manager/approvals-contracts.ts'
 import { initialManagerLeaveView } from '../line-manager/leave-contracts.ts'
@@ -45,6 +54,13 @@ const ManagerDashboardPage = lazy(() => import('../line-manager/ManagerDashboard
 const TeamHistoryPage = lazy(() => import('../line-manager/TeamHistoryPage.tsx').then((m) => ({ default: m.TeamHistoryPage })))
 const ApprovalsPage = lazy(() => import('../line-manager/ApprovalsPage.tsx').then((m) => ({ default: m.ApprovalsPage })))
 const ManagerLeavePage = lazy(() => import('../line-manager/ManagerLeavePage.tsx').then((m) => ({ default: m.ManagerLeavePage })))
+const DirectorDashboardPage = lazy(() => import('../business-director/DirectorDashboardPage.tsx').then((m) => ({ default: m.DirectorDashboardPage })))
+const UnitsPage = lazy(() => import('../business-director/UnitsPage.tsx').then((m) => ({ default: m.UnitsPage })))
+const PerformanceRecordsPage = lazy(() => import('../business-director/PerformanceRecordsPage.tsx').then((m) => ({ default: m.PerformanceRecordsPage })))
+const ReportsPage = lazy(() => import('../business-director/ReportsPage.tsx').then((m) => ({ default: m.ReportsPage })))
+const ExecutiveDashboardPage = lazy(() => import('../executive/ExecutiveDashboardPage.tsx').then((m) => ({ default: m.ExecutiveDashboardPage })))
+const BusinessesPage = lazy(() => import('../executive/BusinessesPage.tsx').then((m) => ({ default: m.BusinessesPage })))
+const ExecutiveReportsPage = lazy(() => import('../executive/ExecutiveReportsPage.tsx').then((m) => ({ default: m.ExecutiveReportsPage })))
 
 const notices: Record<string, string> = {
   'access-denied': 'You do not have access to that page.',
@@ -76,6 +92,14 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
   const workspace = { ...workspaces[role], name: context.user.name }
   const [path, setPath] = useState(window.location.pathname)
   const [managerView, setManagerView] = useState<DashboardSelectionState>({ anchor: null, selection: null, pages: {} })
+  const [directorView, setDirectorView] = useState<DirectorView>({ anchor: null, selection: null, pages: {} })
+  const [unitsPath, setUnitsPath] = useState(window.location.pathname + window.location.search)
+  const [unitsView, setUnitsView] = useState(() => initialUnitsView(window.location.pathname + window.location.search))
+  const [recordsView, setRecordsView] = useState(initialRecordsView)
+  const [reportsView, setReportsView] = useState(initialReportsView)
+  const [executiveView, setExecutiveView] = useState(initialExecutiveView)
+  const [executiveRecordsView, setExecutiveRecordsView] = useState(initialExecutiveRecordsView)
+  const [executiveReportsView, setExecutiveReportsView] = useState(initialReportsView)
   const [managerTasks, setManagerTasks] = useState(() => initialEmployeeView(context.user.id))
   const [teamHistory, setTeamHistory] = useState(initialTeamHistoryView)
   const [approvals, setApprovals] = useState(initialApprovalsView)
@@ -89,7 +113,7 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
   const notificationNavigation = useRef(0)
   const selected = path === '/profile' ? 'Profile' : context.navigation.find((item) => item.path === path)?.label ?? workspace.destinations[0].label
   useEffect(() => {
-    const pop = () => { setTaskTarget(null); setTeamTarget(null); setApprovalOpen(null); setHeadingRequest(0); setPath(window.location.pathname) }
+    const pop = () => { setTaskTarget(null); setTeamTarget(null); setApprovalOpen(null); setHeadingRequest(0); setPath(window.location.pathname); setUnitsPath(window.location.pathname + window.location.search) }
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
   }, [])
@@ -109,8 +133,7 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
   const lastReviewCommit = useRef<string | null>(null)
   useEffect(() => {
     if (!activeManager) return
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') retryApprovalSummary() }, 30000)
-    return () => window.clearInterval(timer)
+    return startVisibleInterval(retryApprovalSummary, 30000)
   }, [activeManager, retryApprovalSummary])
   useEffect(() => {
     if (managerRecord?.phase === 'committed' && managerRecord.id !== lastReviewCommit.current) {
@@ -131,15 +154,17 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
   useEffect(() => {
     if (!didFocus.current) { didFocus.current = true; return }
     if (focusedFor.current === selected) return
+    if (context.role === 'EXECUTIVE' && (selected === 'Dashboard' || selected === 'Businesses')) { focusedFor.current = selected; return }
     if (heading.current) {
       const activeTray = document.activeElement?.closest('.notification-control')?.querySelector('.notification-bell[aria-expanded="true"]')
       if (!activeTray) heading.current.focus()
       focusedFor.current = selected
     }
   })
-  function navigate(next: string) {
-    if (window.location.pathname + window.location.search !== next) window.history.pushState(null, '', next)
+  function navigate(next: string, state?: unknown) {
+    if (window.location.pathname + window.location.search !== next) window.history.pushState(state ?? null, '', next)
     setPath(window.location.pathname)
+    setUnitsPath(window.location.pathname + window.location.search)
   }
   function openApprovals() {
     setTeamTarget(null)
@@ -214,6 +239,12 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
     } finally { signOutLock.current = false; setSigningOut(false) }
   }
   return <WorkspaceShell workspace={workspace} selected={selected} onSelect={() => {}} onNavigate={(next) => { setTaskTarget(null); setTeamTarget(null); setApprovalOpen(null); setHeadingRequest(0); navigate(next) }} headingRef={heading} navigation={context.navigation} onSignOut={() => void signOut()} signingOut={signingOut} signOutRetrySeconds={retry.seconds}
+    onResetDestination={context.role === 'BUSINESS_DIRECTOR' && selected === 'Units' ? () => {
+      const next = unitsLocation(unitsView.selection)
+      setUnitsView({ ...unitsView, location: next, unitId: null, history: null, page: 1, rosterPage: 1 })
+      navigate(next)
+      heading.current?.focus()
+    } : undefined}
     approvalCount={activeManager ? summary.data?.employeeCount ?? approvalBadge : 0}
     notificationControls={revalidating || signingOut ? undefined : { onSessionInvalid, operations: notifications, onTarget: openNotificationTarget }}>
     {notice && <NoticeToast message={notice} />}
@@ -231,6 +262,27 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
         onPasswordPending={onPasswordPending}
         onReauthenticate={onReauthenticate}
       /><FocusNotificationDestination request={headingRequest} heading={heading} /></>
+      : context.role === 'EXECUTIVE' && selected === 'Dashboard' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <ExecutiveDashboardPage headingRef={heading} view={executiveView} onView={setExecutiveView} onNavigate={navigate} onSessionInvalid={onSessionInvalid} />
+      </Suspense>
+      : context.role === 'EXECUTIVE' && selected === 'Businesses' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <BusinessesPage headingRef={heading} location={unitsPath} onNavigate={navigate} onSessionInvalid={onSessionInvalid} />
+      </Suspense>
+      : context.role === 'EXECUTIVE' && selected === 'Reports' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <ExecutiveReportsPage headingRef={heading} view={executiveRecordsView} onView={setExecutiveRecordsView} monthlyView={executiveReportsView} onMonthlyView={setExecutiveReportsView} onSessionInvalid={onSessionInvalid} />
+      </Suspense>
+      : context.role === 'BUSINESS_DIRECTOR' && selected === 'Dashboard' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <DirectorDashboardPage headingRef={heading} view={directorView} onView={setDirectorView} onSessionInvalid={onSessionInvalid} />
+      </Suspense>
+      : context.role === 'BUSINESS_DIRECTOR' && selected === 'Units' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <UnitsPage headingRef={heading} location={unitsPath} view={unitsView} onView={setUnitsView} onNavigate={navigate} onSessionInvalid={onSessionInvalid} />
+      </Suspense>
+      : context.role === 'BUSINESS_DIRECTOR' && selected === 'Performance records' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <PerformanceRecordsPage headingRef={heading} view={recordsView} onView={setRecordsView} onSessionInvalid={onSessionInvalid} />
+        </Suspense>
+      : context.role === 'BUSINESS_DIRECTOR' && selected === 'Reports' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
+        <ReportsPage headingRef={heading} view={reportsView} onView={setReportsView} onSessionInvalid={onSessionInvalid} />
+      </Suspense>
       : context.role === 'LINE_MANAGER' && selected === 'Dashboard' && !signingOut ? <Suspense fallback={<WorkspaceContentFallback />}>
         <ManagerDashboardPage headingRef={heading} view={managerView} onView={setManagerView} operations={managerOperations}
           onSessionInvalid={onSessionInvalid} onApprovals={openApprovals} onBadge={setApprovalBadge} />
@@ -259,6 +311,7 @@ function AuthenticatedWorkspace({ context, notice, employeeView, onEmployeeView,
 }
 
 export function AuthApp() {
+  const [workspaceReads] = useState(() => new WorkspaceReadCache())
   const [operations] = useState(() => new TaskOperations())
   const [leaveOperations] = useState(() => new LeaveOperations())
   const [preferences] = useState(() => new PreferenceOperations())
@@ -285,6 +338,12 @@ export function AuthApp() {
   const hasContext = useRef(false)
   useAnnouncementReset(context ? `${context.user.id}:${context.role}` : `session:${revision}`)
 
+  useEffect(() => {
+    const subscriptions = [operations, leaveOperations, preferences, managerOperations, managerLeaveOperations]
+      .map((store) => store.subscribe(workspaceReads.clear))
+    return () => { subscriptions.forEach((unsubscribe) => unsubscribe()) }
+  }, [workspaceReads, operations, leaveOperations, preferences, managerOperations, managerLeaveOperations])
+
   function reauthenticate(confirmed: boolean) {
     passwordPending.current = false
     controller.current?.abort()
@@ -302,6 +361,7 @@ export function AuthApp() {
     setLeaveView(initialLeaveView(''))
     setContext(null)
     setState('loading')
+    notifySessionChanged()
     window.location.replace(confirmed ? '/sign-in?notice=password-changed' : '/sign-in?notice=password-outcome-unknown')
   }
   const recoverPassword = useEffectEvent(() => reauthenticate(false))
@@ -312,6 +372,7 @@ export function AuthApp() {
     if (url.searchParams.has('notice')) { url.searchParams.delete('notice'); window.history.replaceState(null, '', url.pathname + url.search + url.hash) }
     async function resolveSession() {
       if (passwordPending.current) { recoverPassword(); return }
+      workspaceReads.clear()
       const version = ++requestVersion.current
       controller.current?.abort()
       const abort = new AbortController()
@@ -367,26 +428,29 @@ export function AuthApp() {
       }
     }
     void resolveSession()
-    const visibility = () => {
-      if (!protectedView.current) return
-      if (passwordPending.current) { recoverPassword(); return }
-      if (document.visibilityState === 'hidden') { controller.current?.abort(); ++requestVersion.current }
-      else void resolveSession()
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && protectedView.current) void resolveSession()
     }
-    const foreground = () => { if (protectedView.current && document.visibilityState === 'visible') void resolveSession() }
-    document.addEventListener('visibilitychange', visibility)
-    window.addEventListener('focus', foreground)
-    window.addEventListener('pageshow', foreground)
-    return () => { controller.current?.abort(); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('focus', foreground); window.removeEventListener('pageshow', foreground) }
-  }, [revision, startRetry, operations, leaveOperations, preferences, notifications, managerOperations, managerLeaveOperations])
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(sessionChannel) : null
+    if (channel) channel.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data === sessionChanged && protectedView.current) void resolveSession()
+    }
+    window.addEventListener('pageshow', restore)
+    return () => {
+      controller.current?.abort()
+      channel?.close()
+      window.removeEventListener('pageshow', restore)
+    }
+  }, [revision, startRetry, operations, leaveOperations, preferences, notifications, managerOperations, managerLeaveOperations, workspaceReads])
   if (state === 'anonymous') return <SignIn notice={notice} />
-  if (state === 'ready' && context) return <AuthenticatedWorkspace
+  if (state === 'ready' && context) return <WorkspaceReadContext value={workspaceReads}><AuthenticatedWorkspace
     key={preferenceActor(context)}
     leaveOperations={leaveOperations} leaveView={leaveView} onLeaveView={setLeaveView}
     historyView={historyView} onHistoryView={setHistoryView} operations={operations}
     context={context} notice={notice} employeeView={employeeView} onEmployeeView={setEmployeeView}
     onSessionInvalid={() => {
       if (passwordPending.current) { reauthenticate(false); return }
+      workspaceReads.clear()
       hasContext.current = false
       clearWorkspaceOperations(operations, leaveOperations)
       managerOperations.clear()
@@ -405,7 +469,7 @@ export function AuthApp() {
     managerLeaveOperations={managerLeaveOperations}
     onPasswordPending={(pending) => { passwordPending.current = pending }}
     onReauthenticate={reauthenticate}
-  />
+  /></WorkspaceReadContext>
   if (state === 'loading') {
     return <main className="auth-pending auth-pending-loading">
       <BrandLoader label="Loading workspace…" />

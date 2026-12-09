@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import type { Browser, BrowserContext, Page } from 'playwright'
+import type { Browser, BrowserContext, Page, Request } from 'playwright'
 import AxeBuilder from '@axe-core/playwright'
 import { createDatabase } from '../../server/db.ts'
 import { authTestDatabase, readAuthConfig } from '../../server/auth/config.ts'
@@ -158,18 +158,67 @@ test('AC9 older filter completion cannot replace the latest selection', async ()
   })
 })
 
-test('AC9 foreground session revalidation withholds private data and preserves filters', async () => {
+test('AC9 restoring a cached history page withholds private data and preserves filters', async () => {
   await pageFor(async (page) => {
-    await select(page, 'Week', '2026-10-19'); await select(page, 'Task status', 'BLOCKED')
+    await select(page, 'Task status', 'BLOCKED')
+    await page.getByRole('button', { name: 'Date range', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Choose a date range' })
+    await dialog.getByLabel('From', { exact: true }).fill('2026-10-19')
+    await dialog.getByLabel('To', { exact: true }).fill('2026-10-23')
+    const waitForFilteredHistory = () => page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/employee/history' && url.searchParams.get('from') === '2026-10-19'
+        && url.searchParams.get('to') === '2026-10-23' && url.searchParams.get('status') === 'BLOCKED' && response.ok()
+    })
+    const filtered = waitForFilteredHistory()
+    await dialog.getByRole('button', { name: 'Apply range' }).click()
+    await filtered
+    await loaded(page)
     let release: () => void = () => {}, reached: () => void = () => {}
     const gate = new Promise<void>((resolve) => { release = resolve }), ready = new Promise<void>((resolve) => { reached = resolve })
     await page.route('**/api/session', async (route) => { const response = await route.fetch(); reached(); await gate; await route.fulfill({ response }) })
-    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await ready
-    await page.getByRole('status', { name: 'Loading workspace…' }).waitFor()
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))); await ready
+    await page.getByRole('status', { name: 'Loading…', exact: true }).waitFor()
     assert.equal(await page.locator('.employee-history-task').count(), 0)
-    release(); await page.getByRole('heading', { name: 'Your work, week by week' }).waitFor(); await loaded(page)
-    assert.equal(await page.getByLabel('Week', { exact: true }).inputValue(), '2026-10-19')
+    const restored = waitForFilteredHistory()
+    release(); await restored; await loaded(page)
     assert.equal(await page.getByLabel('Task status', { exact: true }).inputValue(), 'BLOCKED')
     await scan(page, 'revalidated')
+  })
+})
+
+test('returning to History, its detail, and the weekly tracker reuses their recent reads', async () => {
+  await pageFor(async (page) => {
+    const task = page.getByRole('button', { name: 'Feature 9 persisted task 0', exact: true })
+    const drawer = page.getByRole('dialog', { name: 'Frozen task record' })
+    await task.click()
+    await drawer.getByText('Original Employee', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await drawer.waitFor({ state: 'hidden' })
+    const home = page.getByRole('link', { name: 'Home', exact: true }).filter({ visible: true })
+    const historyLink = page.getByRole('link', { name: 'History', exact: true }).filter({ visible: true })
+    const homeData = page.waitForResponse((response) => response.url().includes('/api/employee/home?week=') && response.ok())
+    await home.click()
+    await homeData
+    const tracker = page.locator('.employee-week-card')
+    await tracker.waitFor()
+    await page.locator('.employee-week-card[aria-busy="true"]').waitFor({ state: 'hidden' })
+    const trackerText = await tracker.innerText()
+
+    const reads: string[] = []
+    const recordRead = (request: Request) => {
+      const path = new URL(request.url()).pathname
+      if (request.method() === 'GET' && path.startsWith('/api/employee/')) reads.push(path)
+    }
+    page.on('request', recordRead)
+    await historyLink.click()
+    await task.click()
+    await drawer.getByText('Original Employee', { exact: true }).waitFor()
+    await page.keyboard.press('Escape')
+    await home.click()
+    await tracker.waitFor()
+    assert.equal(await tracker.innerText(), trackerText)
+    assert.deepEqual(reads, [])
+    page.off('request', recordRead)
   })
 })

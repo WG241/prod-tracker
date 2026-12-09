@@ -21,7 +21,7 @@ function plot(weeks: TrendWeek[], key: typeof series[number]['key']) {
   })
 }
 
-export function TeamTrend({ weeks }: { weeks: TrendWeek[] }) {
+export function TeamTrend({ weeks, caption = 'Weekly team trend data', formatValue }: { weeks: TrendWeek[]; caption?: string; formatValue?: (week: string, key: 'submission' | 'completion') => string }) {
   if (!weeks.length) return <p className="manager-empty">No weeks to chart for this period.</p>
   return <>
     <ul className="manager-chart-legend">
@@ -43,11 +43,11 @@ export function TeamTrend({ weeks }: { weeks: TrendWeek[] }) {
     </svg>
     <details className="manager-chart-data">
       <summary>View chart data</summary>
-      <Table caption="Weekly team trend data" headings={['Week', 'Submitted', 'Approved']}>
+      <Table caption={caption} headings={['Week', 'Submitted', 'Approved']}>
         {weeks.map(({ week, submission, completion }) => <tr key={week}>
           <th scope="row">{displayDate(week)}</th>
-          <td>{submission === null ? 'Unavailable' : `${submission}%`}</td>
-          <td>{completion === null ? 'Unavailable' : `${completion}%`}</td>
+          <td>{formatValue ? formatValue(week, 'submission') : submission === null ? 'Unavailable' : `${submission}%`}</td>
+          <td>{formatValue ? formatValue(week, 'completion') : completion === null ? 'Unavailable' : `${completion}%`}</td>
         </tr>)}
       </Table>
     </details>

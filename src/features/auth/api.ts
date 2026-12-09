@@ -1,5 +1,6 @@
 import { roleRoutes, routeContext } from './contracts.ts'
 import type { SessionContext } from './contracts.ts'
+import { notifySessionChanged } from './session-change.ts'
 
 export class SessionError extends Error {
   readonly status: number
@@ -43,5 +44,7 @@ export async function authRequest(path: '/api/session' | '/api/auth/sign-in' | '
     const retry = Number(response.headers.get('retry-after'))
     throw new SessionError(response.status, messages[response.status] ?? 'The service is unavailable. Please try again.', Number.isFinite(retry) ? Math.max(0, retry) : 0)
   }
-  return response.status === 204 ? null : decodeContext(await response.json())
+  const context = response.status === 204 ? null : decodeContext(await response.json())
+  if (path !== '/api/session') notifySessionChanged()
+  return context
 }

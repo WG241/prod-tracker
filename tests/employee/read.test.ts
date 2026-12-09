@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { WorkspaceReadCache } from '../../src/features/auth/workspace-read-cache.ts'
 import { EMPLOYEE_READ_TIMEOUT_MS, employeeReadInit, nextReadDelay } from '../../src/features/employee/useEmployeeRead.ts'
 
 test('read boundaries use server time and a minimum interval regardless of the device clock', (testContext) => {
@@ -31,4 +32,33 @@ test('employee reads use a bounded timeout so stalled responses reach Retry (Gre
   } finally {
     globalThis.fetch = originalFetch
   }
+})
+
+test('a reopened read can be reused for one minute unless its original deadline comes sooner', (t) => {
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const cache = new WorkspaceReadCache()
+  cache.save('/api/employee/home?week=first', { selection: 'first' }, 2000, cache.generation)
+  cache.save('/api/employee/home?week=second', { selection: 'second' }, null, cache.generation)
+  now = 1500
+  assert.deepEqual(cache.get('/api/employee/home?week=first'), { data: { selection: 'first' }, boundaryAt: 2000, expiresAt: 2000 })
+  assert.deepEqual(cache.get('/api/employee/home?week=second')?.data, { selection: 'second' })
+  now = 2000
+  assert.equal(cache.get('/api/employee/home?week=first'), undefined)
+  now = 60_999
+  assert.deepEqual(cache.get('/api/employee/home?week=second')?.data, { selection: 'second' })
+  now = 61_000
+  assert.equal(cache.get('/api/employee/home?week=second'), undefined)
+})
+
+test('a cleared workspace cannot reuse reads started before invalidation', () => {
+  const cache = new WorkspaceReadCache()
+  const url = '/api/employee/history?page=1'
+  const started = cache.generation
+  cache.save(url, 'before', null, started)
+  cache.clear()
+  cache.save(url, 'late old result', null, started)
+  assert.equal(cache.get(url), undefined)
+  cache.save(url, 'fresh result', null, cache.generation)
+  assert.equal(cache.get(url)?.data, 'fresh result')
 })

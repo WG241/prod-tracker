@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import { startVisibleInterval } from '../auth/visible-interval.ts'
 import { Bell, CalendarDays, CircleCheck, FileText, MessageSquare, ShieldCheck } from 'lucide-react'
 import { AnnounceEvent } from '../../components/accessibility/Announcements.tsx'
 import { BrandLoader } from '../../components/ui/BrandLoader.tsx'
@@ -14,6 +15,7 @@ const timeZone = 'Africa/Lagos'
 const day = new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' })
 const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true })
 const date = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' })
+const refreshInterval = 30000
 
 function notificationDate(createdAt: string, asOf: string) {
   const created = new Date(createdAt)
@@ -21,7 +23,7 @@ function notificationDate(createdAt: string, asOf: string) {
   return `${label}, ${time.format(created)}`
 }
 
-type PageState = { key: string; data: UnreadPage | null; error?: string }
+type PageState = { key: string; data: UnreadPage | null; expiresAt?: number; error?: string }
 
 async function fetchNotifications<T extends UnreadSummary>(path: string, signal: AbortSignal, onInvalid: () => void) {
   const response = await fetch(path, {
@@ -54,6 +56,7 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
   const focusedRow = useRef<number | null>(null)
   const userInitiated = useRef(false)
   const summaryRequest = useRef<AbortController | null>(null)
+  const pageRequest = useRef<AbortController | null>(null)
   const [summary, setSummary] = useState<UnreadSummary | null>(null)
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
@@ -93,9 +96,12 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
     summaryRequest.current = null
     setSummary((current) => ({ asOf: current?.asOf ?? response.result.appliedAt, unreadCount: response.unreadCount }))
     refreshSummary()
-    if (!open) return
+    pageRequest.current?.abort()
+    setRevision((value) => value + 1)
+    if (!open) { setList(null); return }
     const target = 'target' in response ? response.target : null
     if (target && target.kind !== 'UNAVAILABLE' && userInitiated.current) {
+      setList(null)
       onOpenChange(false)
       onTarget(target)
       return
@@ -108,7 +114,6 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
     }
     setFeedback({ id: entry.id, message: target?.kind === 'UNAVAILABLE' ? 'This notification’s destination is no longer available.'
       : target ? 'Notification marked as read.' : 'All available notifications marked as read.' })
-    setRevision((value) => value + 1)
   })
 
   useEffect(() => {
@@ -121,22 +126,16 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
 
   useEffect(() => {
     refreshSummary()
-    const timer = window.setInterval(() => refreshSummary(), 30000)
-    const foreground = () => { if (!document.hidden) refreshSummary() }
-    document.addEventListener('visibilitychange', foreground)
-    window.addEventListener('focus', foreground)
+    const stop = startVisibleInterval(() => refreshSummary(), refreshInterval)
     return () => {
       summaryRequest.current?.abort()
       summaryRequest.current = null
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', foreground)
-      window.removeEventListener('focus', foreground)
+      stop()
     }
   }, [])
 
   useEffect(() => {
     if (!open) return
-    refreshSummary()
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !root.current?.contains(event.target)) closeOutside()
     }
@@ -144,9 +143,10 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
+  const loadPage = useEffectEvent(() => {
+    if (list?.key === requestKey || pageRequest.current) return
     const controller = new AbortController()
+    pageRequest.current = controller
     void fetchNotifications<UnreadPage>(`/api/notifications?page=${page}`, controller.signal, invalid)
       .then((next) => {
         if (!next || controller.signal.aborted) return
@@ -155,13 +155,23 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
         const lastPage = Math.max(1, next.totalPages)
         if (page > lastPage) { setPage(lastPage); return }
         returnFromRetry.current = retryButton.current !== null && document.activeElement === retryButton.current
-        setList({ key: requestKey, data: next })
+        setList({ key: requestKey, data: next, expiresAt: performance.now() + refreshInterval })
       })
       .catch(() => {
         if (!controller.signal.aborted) setList((previous) => ({ key: requestKey, data: previous?.data ?? null, error: 'Notifications could not be loaded.' }))
       })
-    return () => controller.abort()
-  }, [open, page, requestKey])
+  })
+
+  // Keep one request per page and revision across tray closes. A different
+  // key or unmount disposes of that request.
+  useEffect(() => () => {
+    pageRequest.current?.abort()
+    pageRequest.current = null
+  }, [requestKey])
+
+  useEffect(() => {
+    if (open) loadPage()
+  }, [open, requestKey])
 
   useLayoutEffect(() => {
     if (open) heading.current?.focus()
@@ -203,7 +213,14 @@ export function NotificationTray({ open, onOpenChange, onSessionInvalid, operati
     <IconButton label={label} title="Notifications" ref={bell} className="notification-bell"
       aria-expanded={open} aria-controls={open ? region : undefined}
       onClick={() => {
-        if (!open) { focusedRow.current = null; setFeedback(null); setList(null); setPage(1); setRevision((value) => value + 1) }
+        if (!open) {
+          focusedRow.current = null
+          setFeedback(null)
+          if (list?.key === requestKey &&
+            ((list.expiresAt ?? 0) <= performance.now() || summary && summary.unreadCount !== list.data?.unreadCount)) {
+            setRevision((value) => value + 1)
+          }
+        }
         onOpenChange(!open)
       }}>
       <Bell aria-hidden="true" />

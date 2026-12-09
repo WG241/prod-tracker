@@ -8,13 +8,14 @@ import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
+import type { Request } from 'playwright'
 import { authTestDatabase, readAuthConfig } from '../../server/auth/config.ts'
 import { isoDay } from '../../server/data-model/calendar.ts'
 import { createDatabase } from '../../server/db.ts'
 import { managerFixtures } from '../helpers/manager-dashboard-fixtures.ts'
 
 for (const [mode, port] of [['development', 3025], ['production', 3026]] as const) {
-  test(`reviews exact requests and recovers a lost decision response in ${mode}`, { timeout: 150000 }, async () => {
+  test(`reviews exact requests and recovers a lost decision response in ${mode}`, { timeout: 150000 }, async (t) => {
     const base = `http://127.0.0.1:${port}`
     const target = authTestDatabase(process.env.TEST_DATABASE_URL, process.env.DATABASE_URL)
     const db = createDatabase(target)
@@ -54,6 +55,109 @@ for (const [mode, port] of [['development', 3025], ['production', 3026]] as cons
       let session = await signIn()
       for (let attempt = 0; session.status() === 503 && attempt < 2; attempt++) { await setTimeout(1000); session = await signIn() }
       assert.equal(session.status(), 200, diagnostics)
+      await t.test('reopening notifications reuses the in-flight or loaded page', async () => {
+        const title = 'Notification for the tray reopen check'
+        await db.notification.create({ data: { recipientId: fixture.managerId, kind: 'PASSWORD_CHANGED',
+          title, body: 'The notification should stay visible on reopen.', deduplicationKey: `reopen:${fixture.tag}` } })
+        const trayPage = await context.newPage()
+        try {
+          await trayPage.clock.install()
+          await trayPage.goto(`${base}/line-manager/approvals`)
+          const bell = trayPage.getByRole('button', { name: 'Notifications, 1 unread', exact: true })
+          await bell.waitFor()
+          const reads: string[] = []
+          trayPage.on('request', (request) => {
+            const path = new URL(request.url()).pathname
+            if (request.method() === 'GET' && path.startsWith('/api/notifications')) reads.push(path)
+          })
+          let release!: () => void, intercepted!: () => void
+          const gate = new Promise<void>((resolve) => { release = resolve })
+          const started = new Promise<void>((resolve) => { intercepted = resolve })
+          await trayPage.route('**/api/notifications?page=1', async (route) => {
+            intercepted()
+            await gate
+            await route.continue().catch(() => {})
+          })
+          try {
+            await bell.click()
+            await started
+            await bell.click()
+            await bell.click()
+          } finally { release() }
+          const tray = trayPage.getByRole('region', { name: 'Notifications', exact: true })
+          await tray.getByText(title, { exact: true }).waitFor()
+          assert.deepEqual(reads, ['/api/notifications'])
+          await bell.click()
+          await bell.click()
+          await tray.getByText(title, { exact: true }).waitFor()
+          assert.deepEqual(reads, ['/api/notifications'])
+
+          await bell.click()
+          const newerTitle = 'A new notification while the tray is closed'
+          await db.notification.create({ data: { recipientId: fixture.managerId, kind: 'PASSWORD_CHANGED',
+            title: newerTitle, body: 'The next refresh should include this message.', deduplicationKey: `reopen-new:${fixture.tag}` } })
+          await trayPage.clock.fastForward(30_000)
+          const updatedBell = trayPage.getByRole('button', { name: 'Notifications, 2 unread', exact: true })
+          await updatedBell.click()
+          await tray.getByText(newerTitle, { exact: true }).waitFor()
+          assert.equal(reads.filter((path) => path === '/api/notifications').length, 2)
+
+          await tray.getByRole('button', { name: 'Mark all as read', exact: true }).click()
+          await tray.getByText('You’re all caught up.', { exact: true }).waitFor()
+          assert.equal(await tray.getByText(title, { exact: true }).count(), 0)
+          assert.equal(reads.filter((path) => path === '/api/notifications').length, 3)
+        } finally { await trayPage.close() }
+      })
+      await t.test('tab return stays quiet and sign out in another tab clears the session', async () => {
+        const pollingTab = await context.newPage()
+        await pollingTab.clock.install()
+        const notificationSummary = '/api/notifications/summary'
+        const approvalSummary = '/api/line-manager/approvals/summary'
+        const initialSummaries = [notificationSummary, approvalSummary].map((path) =>
+          pollingTab.waitForResponse((response) => new URL(response.url()).pathname === path && response.ok()))
+        await pollingTab.goto(`${base}/line-manager/approvals`)
+        const pollingOpener = pollingTab.getByRole('button', { name: `Review ${fixture.ownerName}` })
+        await pollingOpener.waitFor()
+        await Promise.all(initialSummaries)
+        const reads: string[] = []
+        const recordRead = (request: Request) => {
+          const path = new URL(request.url()).pathname
+          if (path.startsWith('/api/')) reads.push(path)
+        }
+        pollingTab.on('request', recordRead)
+        await pollingTab.evaluate(() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+        await pollingTab.clock.fastForward(40_000)
+        assert.deepEqual(reads, [])
+        await pollingTab.evaluate(() => {
+          Reflect.deleteProperty(document, 'hidden')
+          Reflect.deleteProperty(document, 'visibilityState')
+          document.dispatchEvent(new Event('visibilitychange'))
+          window.dispatchEvent(new Event('focus'))
+        })
+        await pollingTab.clock.runFor(5000)
+        assert.deepEqual(reads, [])
+        assert.equal(await pollingOpener.isVisible(), true)
+        const polled = [notificationSummary, approvalSummary].map((path) =>
+          pollingTab.waitForResponse((response) => new URL(response.url()).pathname === path && response.ok()))
+        await pollingTab.clock.fastForward(25_000)
+        await Promise.all(polled)
+        pollingTab.off('request', recordRead)
+        assert.deepEqual(reads.sort(), [approvalSummary, notificationSummary].sort())
+        const secondTab = await context.newPage()
+        await secondTab.goto(`${base}/profile`)
+        await secondTab.getByRole('button', { name: 'Sign out', exact: true }).click()
+        await Promise.all([
+          pollingTab.waitForURL((url) => url.pathname === '/sign-in' && url.searchParams.get('notice') === 'session-required'),
+          secondTab.waitForURL('**/sign-in'),
+        ])
+        await pollingTab.close()
+        await secondTab.close()
+      })
+      assert.equal((await signIn()).status(), 200)
       const page = await context.newPage()
       await page.goto(`${base}/line-manager/approvals`)
       const opener = page.getByRole('button', { name: `Review ${fixture.ownerName}` })

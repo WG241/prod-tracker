@@ -1,0 +1,19 @@
+.director-metrics .manager-metric:nth-child(n+5) { min-height: 139px; }
+.director-unit-chart { display: grid; gap: var(--spacing-6); margin-block: var(--spacing-7); }
+.director-unit-row { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(0, 3fr); gap: var(--spacing-3); align-items: center; font-size: var(--text-sm); }
+.director-bar { display: flex; align-items: center; gap: var(--spacing-2); margin-block: var(--spacing-1); }
+.director-bar > span { flex: 1; height: var(--spacing-2); background: var(--color-line-soft); }
+.director-bar i { display: block; height: 100%; background: var(--series-color); }
+.director-bar small { min-width: 4rem; color: var(--color-muted); }
+.director-backlog, .director-blockers { list-style: none; margin: 0; padding: 0; }
+.director-backlog li { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-3); border-bottom: 1px solid var(--color-line-soft); padding-block: var(--spacing-4); font-size: var(--text-sm); }
+.director-backlog li > div { flex: 1; }
+.director-backlog small { display: block; color: var(--color-muted); margin-top: var(--spacing-1); }
+.director-handoff-note { color: var(--color-muted); font-size: var(--text-xs); margin-top: var(--spacing-4); }
+.director-blockers .employee-banner { align-items: flex-start; margin-block: var(--spacing-3); }
+.director-blockers .employee-banner > svg { flex: none; width: var(--spacing-4); margin-top: var(--spacing-1); }
+.director-blockers .employee-banner > div { flex: 1; min-width: 0; }
+.director-blockers p { margin-block: var(--spacing-1); }
+.director-blockers small { font-size: var(--text-xs); }
+.director-dashboard .manager-pair > .ui-card { min-width: 0; }
+.director-dashboard .manager-chart { overflow: visible; }
